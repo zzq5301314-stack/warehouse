@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>系统初始化中...</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: #0a0a0f;
+    color: #c0c0c8;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 背景网格 */
+.bg-grid {
+    position: fixed;
+    inset: 0;
+    background-image: 
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* 主容器 */
+.container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+}
+
+/* 核心旋转环 */
+.spinner-wrap {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin-bottom: 40px;
+}
+
+.ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid transparent;
+}
+
+.ring-1 {
+    inset: 0;
+    border-top-color: #00d4ff;
+    border-right-color: rgba(0,212,255,0.3);
+    animation: spin 1.5s linear infinite;
+}
+.ring-2 {
+    inset: 12px;
+    border-bottom-color: #00d4ff;
+    border-left-color: rgba(0,212,255,0.2);
+    animation: spin 2s linear infinite reverse;
+}
+.ring-3 {
+    inset: 24px;
+    border-top-color: rgba(0,212,255,0.5);
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* 中心脉冲 */
+.pulse {
+    position: absolute;
+    inset: 36px;
+    background: rgba(0,212,255,0.1);
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+    0%, 100% { transform: scale(0.8); opacity: 0.3; }
+    50% { transform: scale(1.1); opacity: 0.6; }
+}
+
+/* 文字区域 */
+.status-text {
+    font-size: 18px;
+    font-weight: 500;
+    color: #e0e0e8;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    text-align: center;
+}
+
+.detail-text {
+    font-size: 13px;
+    color: #555;
+    text-align: center;
+    line-height: 1.8;
+    min-height: 24px;
+    margin-bottom: 30px;
+}
+
+/* 进度条 */
+.progress-track {
+    width: 260px;
+    height: 3px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+}
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #00d4ff, #00ffaa);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 10px rgba(0,212,255,0.3);
+}
+
+/* 底部信息 */
+.footer {
+    position: fixed;
+    bottom: 30px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 11px;
+    color: #333;
+    letter-spacing: 1px;
+    z-index: 1;
+}
+
+/* 闪烁点 */
+.dots::after {
+    content: '';
+    animation: dots 1.5s infinite steps(4);
+}
+@keyframes dots {
+    0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; }
+}
+
+/* 随机数据流装饰 */
+.data-stream {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 10px 15px;
+    font-family: "SF Mono", "Consolas", monospace;
+    font-size: 10px;
+    color: rgba(0,212,255,0.15);
+    line-height: 1.6;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    white-space: pre;
+}
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+
+<div class="data-stream" id="dataStream"></div>
+
+<div class="container">
+    <div class="spinner-wrap">
+        <div class="ring ring-1"></div>
+        <div class="ring ring-2"></div>
+        <div class="ring ring-3"></div>
+        <div class="pulse"></div>
+    </div>
+
+    <div class="status-text" id="status">正在初始化系统<span class="dots"></span></div>
+    <div class="detail-text" id="detail">正在建立安全连接通道</div>
+
+    <div class="progress-track">
+        <div class="progress-fill" id="progress"></div>
+    </div>
+</div>
+
+<div class="footer">SECURE GATEWAY v2.4.1</div>
+
+<script>
+// 永远加载的脚本 —— 进度永远到不了 100%
+const statusEl = document.getElementById('status');
+const detailEl = document.getElementById('detail');
+const progressEl = document.getElementById('progress');
+const streamEl = document.getElementById('dataStream');
+
+const messages = [
+    "正在验证数字证书",
+    "正在握手加密协议",
+    "正在同步节点数据",
+    "正在校验用户令牌",
+    "正在加载核心模块",
+    "正在分配会话资源",
+    "正在优化传输链路",
+    "正在解析路由策略",
+    "正在更新安全策略",
+    "正在重建缓存索引",
+    "正在验证生物特征",
+    "正在同步时钟信号",
+    "正在压缩传输数据",
+    "正在建立隧道连接",
+    "正在扫描威胁特征"
+];
+
+let progress = 0;
+let msgIndex = 0;
+
+// 进度条：永远缓慢增长，但永远到不了 100%
+function updateProgress() {
+    // 越接近 100 增长越慢，形成"永远差一点"的效果
+    const remaining = 100 - progress;
+    const increment = remaining * 0.03 + Math.random() * 0.5;
+    progress = Math.min(progress + increment, 99.7);
+    progressEl.style.width = progress + '%';
+
+    // 随机间隔更新
+    const nextDelay = 800 + Math.random() * 2500;
+    setTimeout(updateProgress, nextDelay);
+}
+
+// 状态文字循环
+function updateStatus() {
+    detailEl.textContent = messages[msgIndex % messages.length];
+    msgIndex++;
+    setTimeout(updateStatus, 3000 + Math.random() * 2000);
+}
+
+// 初始化数据流背景
+function initDataStream() {
+    const chars = '01アイウエオ░▒▓█■▀▄▂▃▄▅▆▇███';
+    let stream = '';
+    for (let i = 0; i < 15; i++) {
+        stream += chars[Math.floor(Math.random() * chars.length)].repeat(Math.floor(Math.random() * 8 + 4)) + '\n';
+    }
+    streamEl.textContent = stream;
+}
+
+// 启动所有动画
+updateProgress();
+updateStatus();
+initDataStream();
+
+// 定期刷新数据流
+setInterval(initDataStream, 4000);
+</script>
+</body>
+</html>
